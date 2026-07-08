@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Le Jeu de Conjugaison – Les Verbes en -ER</title>
+<style>
+:root{--blue:#0055a4;--white:#ffffff;--red:#ef4135;--bg:#f7fbff;--card:#ffffff;--text:#1f2a44;--accent:#ffb703;--good:#2ecc71;--bad:#ff4d4f;}
+*{box-sizing:border-box}body{margin:0;font-family:Arial,sans-serif;background:linear-gradient(135deg,#f7fbff,#fff8f0);color:var(--text)}
+.wrap{max-width:1100px;margin:0 auto;padding:24px}.hero{background:linear-gradient(90deg,var(--blue),#2b7be5 50%,var(--red));color:#fff;border-radius:28px;padding:28px;box-shadow:0 16px 40px rgba(0,0,0,.15)}
+.grid{display:grid;grid-template-columns:1.15fr .85fr;gap:20px;margin-top:20px}.card{background:var(--card);border-radius:24px;box-shadow:0 10px 30px rgba(31,42,68,.10);padding:22px}
+.badge{display:inline-block;background:#eef6ff;color:var(--blue);padding:8px 12px;border-radius:999px;font-weight:700;margin-bottom:12px}.controls{display:flex;flex-wrap:wrap;gap:12px;margin-top:14px}
+.btn{border:0;border-radius:14px;padding:14px 18px;font-weight:700;cursor:pointer}.btn.primary{background:var(--blue);color:#fff}.btn.alt{background:var(--accent);color:#1f2a44}.btn.ghost{background:#edf2f7;color:#1f2a44}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:14px}.stat{background:#f7fbff;border-radius:18px;padding:14px;text-align:center}.stat b{display:block;font-size:1.6rem;margin-top:6px}
+.progress{height:16px;background:#e8eef6;border-radius:999px;overflow:hidden}.bar{height:100%;width:0;background:linear-gradient(90deg,var(--good),#74f0a8);transition:width .35s}
+.question{font-size:1.8rem;font-weight:800;margin:14px 0}.sub{color:#58627a;margin-bottom:12px}
+
+/* DROPZONE OPTIMISÉE */
+.dropzone{border:3px dashed #c8d6ea;border-radius:22px;min-height:110px;display:flex;align-items:center;justify-content:center;font-size:1.25rem;background:#fbfdff;transition: background-color 0.2s ease, border-color 0.2s ease, transform 0.2s ease;}
+.dropzone * { pointer-events: none; } /* Empêche le clignotement textuel */
+.dropzone.dragover{background-color:#eef6ff;border-color:var(--blue);transform:scale(1.02);}
+
+.answers{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:16px}.chip{background:linear-gradient(180deg,#fff,#f6f9ff);border:2px solid #dce7f7;border-radius:18px;padding:16px;text-align:center;font-weight:700;cursor:pointer;user-select:none;box-shadow:0 8px 18px rgba(0,0,0,.06)}
+.chip.correct{background:#e9fff1;border-color:#99e3b8}.chip.wrong{background:#ffecef;border-color:#ffb0b4}.msg{margin-top:14px;font-size:1.2rem;font-weight:800;min-height:1.5em}.ok{color:var(--good)}.no{color:var(--bad)}
+@media (max-width:900px){.grid{grid-template-columns:1fr}.answers{grid-template-columns:repeat(2,1fr)}.stats{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<div class="hero">
+<h1>🎮 Le Jeu de Conjugaison – Les Verbes en -ER</h1>
+<p>Entraîne-toi sur les verbes du 1er groupe ! Glisse ou clique sur la bonne réponse.</p>
+</div>
+<div class="grid">
+<div class="card">
+<span class="badge">🎯 Jeu interactif</span>
+<div class="controls"><button class="btn primary" id="startBtn">Start Game</button><button class="btn alt" id="soundBtn">Sound: Off</button><button class="btn ghost" id="restartBtn">Restart</button></div>
+<div class="stats"><div class="stat">Score<b id="score">0</b></div><div class="stat">Question<b id="count">0/15</b></div><div class="stat">Pronoun<b id="pronoun">—</b></div></div>
+<div style="margin-top:16px" class="progress"><div class="bar" id="bar"></div></div>
+<div class="question" id="question">Clique sur "Start Game" pour commencer</div>
+<div class="sub" id="verbHint">Glisse ou clique sur une carte pour répondre.</div>
+<div class="dropzone" id="dropzone">Drop the answer here</div>
+<div class="msg" id="message"></div>
+<div class="answers" id="answers"></div>
+</div>
+<div class="card">
+<span class="badge">📘 Rappel rapide</span>
+<p><strong>Verbes :</strong> parler, aimer, habiter, travailler, regarder, écouter, étudier, manger, jouer, danser</p>
+<p><strong>Pronoms :</strong> Je, Tu, Il/Elle/On, Nous, Vous, Ils/Elles</p>
+<p><strong>Règle :</strong> Trouve la bonne terminaison. Attention aux élisions (J') et à "Nous mangeons" !</p>
+</div>
+</div>
+<script>
+const verbs=["parler","aimer","habiter","travailler","regarder","écouter","étudier","manger","jouer","danser"];
+const pronouns=["Je","Tu","Il/Elle/On","Nous","Vous","Ils/Elles"];
+const endings={Je:"e",Tu:"es","Il/Elle/On":"e",Nous:"ons",Vous:"ez","Ils/Elles":"ent"};
+let score=0,current=0,correct="",soundOn=false,playing=false,bank=[];const questions=15;$=id=>document.getElementById(id);
+
+function stem(v){return v.slice(0,-2)}
+function conjugate(v,p){let s=stem(v);if(v==="manger"&&p==="Nous")s="mange";return s+endings[p]}
+function buildBank(){bank=[];verbs.forEach(v=>pronouns.forEach(p=>bank.push(conjugate(v,p))))}
+
+function startsWithVowel(word){return /^[aeiouh]/i.test(word)}
+
+function pickQuestion(){
+    const v=verbs[Math.floor(Math.random()*verbs.length)];
+    const p=pronouns[Math.floor(Math.random()*pronouns.length)];
+    correct=conjugate(v,p);
+    
+    let displayPronoun = p;
+    if(p==="Je" && startsWithVowel(v)) displayPronoun = "J'";
+    
+    $("question").textContent=`${displayPronoun} — ${v}`;
+    $("pronoun").textContent=p;
+    $("verbHint").textContent=`Conjugue le verbe "${v}" au présent.`;
+    renderChoices();
+}
+
+function renderChoices(){
+    const pool=[correct];
+    while(pool.length<6){
+        const item=bank[Math.floor(Math.random()*bank.length)];
+        if(!pool.includes(item))pool.push(item);
+    }
+    pool.sort(()=>Math.random()-.5);
+    $("answers").innerHTML=pool.map(t=>`<div class="chip" draggable="true" data-val="${t}">${t}</div>`).join("");
+    bindInteraction();
+}
+
+function handleAnswer(val) {
+    if(!playing) return;
+    if(val===correct){
+        score+=10;
+        $("message").className="msg ok";
+        $("message").textContent="✅ Bravo !";
+        $("dropzone").textContent=val;
+        document.querySelector(`[data-val="${val}"]`)?.classList.add("correct");
+        if(soundOn) playBeep(440, 0.1);
+        setTimeout(next,700);
+    }else{
+        $("message").className="msg no";
+        $("message").textContent="❌ Essaie encore !";
+        document.querySelector(`[data-val="${val}"]`)?.classList.add("wrong");
+        if(soundOn) playBeep(220, 0.15);
+    }
+}
+
+function bindInteraction(){
+    document.querySelectorAll(".chip").forEach(ch=>{
+        ch.addEventListener("dragstart",e=>e.dataTransfer.setData("text/plain",ch.dataset.val));
+        ch.addEventListener("click", () => handleAnswer(ch.dataset.val));
+    });
+}
+
+function playBeep(freq, duration) {
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const osc = ctx.createOscillator();
+    osc.frequency.setValueAtTime(freq, ctx.currentTime);
+    osc.connect(ctx.destination);
+    osc.start();
+    osc.stop(ctx.currentTime + duration);
+}
+
+function updateUI(){$("score").textContent=score;$("count").textContent=`${current}/${questions}`;$("bar").style.width=`${(current/questions)*100}%`}
+function next(){if(current>=questions){endGame();return}current++;updateUI();pickQuestion();$("message").textContent="";$("message").className="msg";$("dropzone").textContent="Drop the answer here"}
+function startGame(){score=0;current=0;playing=true;updateUI();next()}
+function endGame(){playing=false;$("message").className="msg ok";$("message").innerHTML=`🏁 Score final : ${score} / ${questions * 10}`;$("dropzone").textContent="Game complete"}
+
+const dz=$("dropzone");
+dz.addEventListener("dragover",e=>{e.preventDefault();dz.classList.add("dragover")});
+dz.addEventListener("dragleave",()=>dz.classList.remove("dragover"));
+dz.addEventListener("drop",e=>{
+    e.preventDefault();
+    dz.classList.remove("dragover");
+    handleAnswer(e.dataTransfer.getData("text/plain"));
+});
+
+$("startBtn").onclick=startGame;
+$("restartBtn").onclick=startGame;
+$("soundBtn").onclick=()=>{soundOn=!soundOn;$("soundBtn").textContent=`Sound: ${soundOn?"On":"Off"}`};
+buildBank();
+</script>
+</body>
+</html>
